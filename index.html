@@ -57,6 +57,7 @@ body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:va
 .detail-pane{width:340px;flex-shrink:0;border-left:1px solid var(--border);background:var(--surface);padding:18px;position:sticky;top:0;max-height:calc(100vh - 130px);overflow-y:auto;}
 .detail-empty{color:var(--muted);font-family:var(--mono);font-size:11px;text-align:center;padding:60px 20px;}
 .split.detail-focus .list-pane{display:none;}
+.detail-pane.empty{display:none;}
 .split.detail-focus .detail-pane{width:100%;max-width:1100px;margin:0 auto;border-left:none;position:static;max-height:none;}
 .detail-back{display:none;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:.08em;color:#fff;background:var(--accent);border:none;border-radius:20px;padding:10px 20px;cursor:pointer;margin-bottom:16px;box-shadow:var(--shadow-md);position:sticky;top:8px;z-index:50;}
 .detail-back:hover{background:var(--accent-light);}
@@ -130,10 +131,13 @@ td{padding:8px;font-size:12.5px;vertical-align:middle;}
 .tl-add{display:flex;gap:6px;margin-top:8px;}
 .tl-add input{flex:1;padding:6px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg);font-size:11.5px;outline:none;}
 .tl-edit-input{width:100%;padding:6px 8px;border:1px solid var(--accent);border-radius:4px;background:var(--bg);font-family:var(--sans);font-size:11.5px;color:var(--text);outline:none;resize:vertical;}
-.checklist{list-style:none;display:flex;flex-direction:column;gap:1px;}
+.checklist{list-style:none;display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;}
 .ci{display:flex;align-items:flex-start;gap:7px;font-size:11.5px;padding:4px 6px;border-radius:4px;}
 .ci input{accent-color:var(--accent);width:12px;height:12px;margin-top:2px;}
 .ci.done span{color:var(--muted);text-decoration:line-through;}
+.checklist-row{display:flex;gap:12px;align-items:stretch;}
+.checklist-vbar{width:6px;border-radius:3px;background:var(--surface3);overflow:hidden;display:flex;align-items:flex-end;flex-shrink:0;}
+.checklist-vfill{width:100%;background:var(--accent);border-radius:3px;transition:height .2s ease;}
 .d-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px;}
 .d-btn{font-family:var(--mono);font-size:10px;padding:7px 12px;border-radius:4px;border:1px solid var(--border);background:var(--bg);color:var(--muted2);cursor:pointer;}
 .d-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
@@ -141,6 +145,9 @@ td{padding:8px;font-size:12.5px;vertical-align:middle;}
 .d-btn.stock{color:var(--purple);border-color:rgba(124,77,168,.35);}
 .d-btn.danger:hover{border-color:var(--red);color:var(--red);}
 .proc-item{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:8px 10px;margin-bottom:6px;font-size:12px;}
+.proc-item.dragging{opacity:.4;}
+.proc-drag{cursor:grab;color:var(--muted);font-size:13px;user-select:none;line-height:1;}
+.proc-drag:active{cursor:grabbing;}
 .proc-num{font-family:var(--mono);color:var(--muted);font-size:10px;min-width:18px;}
 .proc-text{flex:1;background:transparent;border:none;font-family:var(--sans);font-size:12px;color:var(--text);outline:none;}
 .icon-btn{background:transparent;border:1px solid var(--border);border-radius:4px;width:24px;height:24px;color:var(--muted);cursor:pointer;}
@@ -276,11 +283,12 @@ input[type=file]{display:none;}
             <th class="sortable" onclick="setSort('stato')">Stato<span class="sort-arrow" id="arrow-stato"></span></th>
             <th class="sortable" onclick="setSort('consegna')">Consegna<span class="sort-arrow" id="arrow-consegna"></span></th>
             <th class="sortable" onclick="setSort('fornitore')">Fornitore<span class="sort-arrow" id="arrow-fornitore"></span></th>
+            <th class="sortable" onclick="setSort('quantita')">Q.tà<span class="sort-arrow" id="arrow-quantita"></span></th>
             <th class="sortable" onclick="setSort('prezzo')">Prezzo<span class="sort-arrow" id="arrow-prezzo"></span></th>
             <th class="sortable" onclick="setSort('avanzamento')">Avanz.<span class="sort-arrow" id="arrow-avanzamento"></span></th>
           </tr></thead><tbody id="table-body"></tbody></table>
         </div>
-        <div class="detail-pane" id="detail-pane"><div class="detail-empty">Seleziona un progetto dalla lista<br>per vederne i dettagli</div></div>
+        <div class="detail-pane empty" id="detail-pane"><div class="detail-empty">Seleziona un progetto dalla lista<br>per vederne i dettagli</div></div>
       </div>
     </div>
 
@@ -291,7 +299,19 @@ input[type=file]{display:none;}
     <div class="view" id="view-magazzino">
       <div class="mag-note">Insegne rimaste in stoccaggio da noi invece di essere consegnate. Restano qui finché non le rimetti in lista.</div>
       <div class="search-wrap"><input class="search-input upcase" id="mag-search" placeholder="Cerca in magazzino..." oninput="renderMagazzino()"></div>
-      <table><thead><tr><th>Cliente / Fiera</th><th>Anno</th><th>Fornitore</th><th>Misure</th><th></th></tr></thead><tbody id="mag-table-body"></tbody></table>
+      <table><thead><tr><th>Cliente / Fiera</th><th>Anno</th><th>Fornitore</th><th>Prezzo</th><th>Misure</th><th></th></tr></thead><tbody id="mag-table-body"></tbody></table>
+    </div>
+
+    <div class="view" id="view-vendute">
+      <div class="mag-note">Insegne vendute, tenute fuori dalla Lista/Kanban/Account principali. "Rimetti in lista" le riporta nella lista attiva.</div>
+      <div class="search-wrap"><input class="search-input upcase" id="v-search" placeholder="Cerca tra le vendute..." oninput="renderVendute()"></div>
+      <table><thead><tr><th>Cliente / Fiera</th><th>Account</th><th>Fornitore</th><th>Prezzo</th><th>Consegna</th><th></th></tr></thead><tbody id="v-table-body"></tbody></table>
+    </div>
+
+    <div class="view" id="view-nonconfermate">
+      <div class="mag-note">Richieste non ancora confermate, tenute fuori dalla Lista/Kanban/Account principali per non affollarli. "Rimetti in lista" le rende di nuovo visibili lì per rielaborarle, restando comunque "Non confermato".</div>
+      <div class="search-wrap"><input class="search-input upcase" id="nc-search" placeholder="Cerca tra le non confermate..." oninput="renderNonConfermate()"></div>
+      <table><thead><tr><th>Cliente / Fiera</th><th>Account</th><th>Fornitore</th><th>Prezzo</th><th>Stato lista</th><th></th></tr></thead><tbody id="nc-table-body"></tbody></table>
     </div>
 
     <div class="view" id="view-note">
@@ -300,13 +320,19 @@ input[type=file]{display:none;}
     </div>
 
     <div class="view" id="view-procedura">
-      <div style="max-width:560px">
-        <div class="sec-title">Procedura standard</div>
-        <div class="proc-note">I progetti già aperti mantengono la checklist così com'era al momento della creazione — le modifiche qui valgono solo per i nuovi progetti.</div>
-        <div id="proc-list"></div>
-        <div style="display:flex;gap:8px">
-          <button class="d-btn admin-only" onclick="addProcStep()">+ Aggiungi step</button>
-          <button class="d-btn primary admin-only" onclick="saveProcedura()">Salva procedura</button>
+      <div class="sec-title">Procedura standard</div>
+      <div class="proc-note">I progetti già aperti mantengono la checklist così com'era al momento della creazione — le modifiche qui valgono solo per i nuovi progetti.</div>
+      <div class="mail-split">
+        <div class="mail-col">
+          <div id="proc-list"></div>
+          <div style="display:flex;gap:8px">
+            <button class="d-btn admin-only" onclick="addProcStep()">+ Aggiungi step</button>
+            <button class="d-btn primary admin-only" onclick="saveProcedura()">Salva procedura</button>
+          </div>
+        </div>
+        <div class="mail-col">
+          <div class="sec-title" style="margin-bottom:6px">Anteprima (come apparirà nel progetto)</div>
+          <div class="mail-preview" id="proc-preview" style="padding:12px 14px"></div>
         </div>
       </div>
     </div>
@@ -314,7 +340,7 @@ input[type=file]{display:none;}
     <div class="view" id="view-mailtpl">
       <div class="sec-title">Template mail preventivo</div>
       <div class="placeholder-legend">
-        <span class="ph-tag">{{cliente}}</span><span class="ph-tag">{{fiera}}</span><span class="ph-tag">{{dimensioni}}</span>
+        <span class="ph-tag">{{cliente}}</span><span class="ph-tag">{{fiera}}</span><span class="ph-tag">{{quantita}}</span><span class="ph-tag">{{dimensioni}}</span>
         <span class="ph-tag">{{tipo}}</span><span class="ph-tag">{{costruzione}}</span><span class="ph-tag">{{illuminazione}}</span>
         <span class="ph-tag">{{fissaggio}}</span><span class="ph-tag">{{colori}}</span><span class="ph-tag">{{note}}</span><span class="ph-tag">{{consegna}}</span>
       </div>
@@ -350,6 +376,7 @@ input[type=file]{display:none;}
         </select>
       </div>
       <div class="fgroup"><label class="flabel">Data consegna</label><input class="finput" type="date" id="f-consegnadate"></div>
+      <div class="fgroup"><label class="flabel">Quantità (n° insegne)</label><input class="finput" type="number" min="1" step="1" id="f-quantita" value="1"></div>
       <div class="fgroup"><label class="flabel">Dimensioni</label><input class="finput upcase" id="f-dim"></div>
       <div class="fgroup"><label class="flabel">Tipo</label><input class="finput upcase" id="f-tipo"></div>
       <div class="fgroup"><label class="flabel">Costruzione</label><input class="finput upcase" id="f-costruzione"></div>
@@ -399,7 +426,7 @@ input[type=file]{display:none;}
 // Versione del codice: cambia ad ogni aggiornamento pubblicato. Serve a rilevare schede del browser
 // rimaste aperte con una versione superata del sito (vedi checkVersionFresh più sotto) — una scheda
 // "vecchia" potrebbe salvare con logiche/formati incompatibili e corrompere i dati senza che nessuno se ne accorga.
-const APP_VERSION = '2026090201';
+const APP_VERSION = '2026121501';
 
 /* ============================================================
    PASSWORD D'ACCESSO AL SITO (lato client)
@@ -448,7 +475,7 @@ const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googlea
 const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets/' + SPREADSHEET_ID;
 const PROGETTI_COLS = ['ID','Cliente','Fiera','Account','Anno','Stato','Consegna','DataConsegna','Prezzo','Fornitore',
   'Dimensioni','Tipo','Costruzione','Illuminazione','Fissaggio','Colori','Note','NoteInterne','Cartella','Avanzamento',
-  'Magazzino','FotoURL','RenderURL','CartellaNAS','Peso','Consumo'];
+  'Magazzino','FotoURL','RenderURL','CartellaNAS','Peso','Consumo','NonConfInLista','Venduta','Quantita'];
 
 const DEFAULT_CHECKLIST = [
   "Ricevo richiesta dall'account","Calcola misura cavo da chiedere al fornitore per installazione",
@@ -466,6 +493,7 @@ const DEFAULT_MAIL_TEMPLATE = `Ciao,
 avrei bisogno di un preventivo per il progetto {{cliente}}{{fiera}}.
 
 {{tipo}}:
+* Quantità: {{quantita}}
 * Dimensioni: {{dimensioni}}
 * {{costruzione}}
 * Illuminazione LED {{illuminazione}}
@@ -488,8 +516,8 @@ const STATI = {
 const ANNI = [2025,2026,2027];
 const TABS = [
   {id:'lista',label:'Lista'},{id:'kanban',label:'Kanban'},{id:'account',label:'Account'},
-  {id:'magazzino',label:'Magazzino',count:true},{id:'note',label:'Note'},
-  {id:'procedura',label:'Procedura'},{id:'mailtpl',label:'Mail'}
+  {id:'magazzino',label:'Magazzino',count:true},{id:'nonconfermate',label:'Non confermate',count:true},{id:'vendute',label:'Vendute',count:true},
+  {id:'note',label:'Note'},{id:'procedura',label:'Procedura'},{id:'mailtpl',label:'Mail'}
 ];
 
 /* ---------------- Stato applicazione ---------------- */
@@ -750,13 +778,22 @@ async function ensureSchema(){
       existingSheetTitles.push('Note');
     }
     // Controlla intestazioni colonne extra su Progetti (Magazzino, FotoURL, RenderURL, CartellaNAS, Peso, Consumo)
-    const header = await readRange('Progetti!A1:Z1');
+    const header = await readRange('Progetti!A1:AC1');
     const row = header[0] || [];
     if(!row[20]){
       await writeRange('Progetti!U1:X1', [['Magazzino','FotoURL','RenderURL','CartellaNAS']]);
     }
     if(!row[24]){
       await writeRange('Progetti!Y1:Z1', [['Peso','Consumo']]);
+    }
+    if(!row[26]){
+      await writeRange('Progetti!AA1', [['NonConfInLista']]);
+    }
+    if(!row[27]){
+      await writeRange('Progetti!AB1', [['Venduta']]);
+    }
+    if(!row[28]){
+      await writeRange('Progetti!AC1', [['Quantita']]);
     }
   } catch(e){
     console.warn('ensureSchema:', e);
@@ -769,11 +806,17 @@ async function ensureSchema(){
 async function loadAll(){
   setSyncing('syncing','Caricamento...');
   try{
+    // Progetti e Insegne DB sono i dati critici: se la lettura fallisce (rete, permessi, quota API...)
+    // NON va nascosto con un fallback silenzioso a lista vuota, altrimenti l'utente vede "Sincronizzato"
+    // con zero progetti invece del vero errore, rendendo impossibile capire cosa non va (successo il
+    // 2 settembre 2026 con un collega: sync verde ma lista vuota, nessuna traccia dell'errore reale).
+    // Note e intestazione colonne sono invece opzionali: se falliscono si può ragionevolmente procedere
+    // con un default, senza bloccare la visualizzazione dei progetti.
     const [progettiRows, insegneDbRows, noteRows, progettiHeader] = await Promise.all([
-      readRange('Progetti!A2:Z1000').catch(()=>[]),
-      readRange("'Insegne DB'!A1:D5000").catch(()=>[]),
+      readRange('Progetti!A2:AC1000'),
+      readRange("'Insegne DB'!A1:D5000"),
       readRange('Note!A1:C500').catch(()=>[]),
-      readRange('Progetti!A1:Z1').catch(()=>[])
+      readRange('Progetti!A1:AC1').catch(()=>[])
     ]);
     let extra = {};
     if(insegneDbRows.length){
@@ -810,6 +853,9 @@ async function loadAll(){
         note:r[16]||'', noteInt:r[17]||'', cartella:r[18]||'', avanzamento:Number(r[19])||0,
         magazzino: String(r[20]||'').toUpperCase()==='TRUE',
         fotoUrl:r[21]||'', renderUrl:r[22]||'', cartellaNas:r[23]||'',
+        ncInLista: String(r[26]||'').toUpperCase()==='TRUE',
+        venduta: String(r[27]||'').toUpperCase()==='TRUE',
+        quantita: Math.max(1, parseInt(r[28],10) || 1),
         checklist: ex.checklist || checklistTpl.map(t=>({done:false,text:t})),
         timeline: ex.timeline || [{date:todayDMY(),text:'Progetto creato',s:'done'}],
         allegati: ex.allegati || []
@@ -881,7 +927,7 @@ function projectsToRows(){
     p.dimensioni, p.specs.Tipo, p.specs.Costruzione, p.specs.Illuminazione, p.specs.Fissaggio, p.specs.Colori,
     p.note, p.noteInt, p.cartella, p.avanzamento||0,
     p.magazzino ? 'TRUE' : 'FALSE', p.fotoUrl||'', p.renderUrl||'', p.cartellaNas||'',
-    p.specs.Peso||'', p.specs.Consumo||''
+    p.specs.Peso||'', p.specs.Consumo||'', p.ncInLista ? 'TRUE' : 'FALSE', p.venduta ? 'TRUE' : 'FALSE', p.quantita || 1
   ]);
 }
 let savingProjects = false, pendingResave = false;
@@ -894,8 +940,8 @@ async function persistProjects(){
     // precedente. Così, se il salvataggio si interrompe a metà (rete che cade, pagina chiusa),
     // i dati esistenti non vengono mai cancellati prima che i nuovi siano scritti con successo.
     const rows = projectsToRows();
-    if(rows.length) await writeRange('Progetti!A2:Z'+(rows.length+1), rows);
-    if(rows.length < 999) await clearRange('Progetti!A'+(rows.length+2)+':Z1000');
+    if(rows.length) await writeRange('Progetti!A2:AC'+(rows.length+1), rows);
+    if(rows.length < 999) await clearRange('Progetti!A'+(rows.length+2)+':AC1000');
 
     // Formato a righe (una riga per progetto) invece di un unico blob JSON in una cella:
     // una cella di Google Sheets ha un limite di 50.000 caratteri, e un unico blob con
@@ -967,8 +1013,23 @@ async function saveProcedura(){
   try{
     if(items.length) await writeRange('Procedura!A1:A'+items.length, items.map(t=>[t]));
     if(items.length < 200) await clearRange('Procedura!A'+(items.length+1)+':A200');
+    // Adegua la checklist dei progetti non ancora consegnati al nuovo template: gli step il cui testo
+    // resta identico mantengono lo stato fatto/non fatto già segnato, quelli nuovi entrano come da fare,
+    // quelli rimossi spariscono. I progetti già "Consegnato" restano congelati come storico.
+    let touched = false;
+    projects.forEach(p=>{
+      if(p.stato === 'consegnato') return;
+      const oldDone = {};
+      (p.checklist||[]).forEach(c=>{ oldDone[c.text] = c.done; });
+      p.checklist = items.map(t=>({done: !!oldDone[t], text: t}));
+      p.avanzamento = p.checklist.length ? Math.round(p.checklist.filter(c=>c.done).length / p.checklist.length * 100) : 0;
+      touched = true;
+    });
+    if(touched) await persistProjects();
     lastSaveOk = true;
-    showToast('Procedura salvata');
+    renderAll();
+    if(selIdx!=null) openDetail(selIdx);
+    showToast(touched ? 'Procedura salvata e applicata ai progetti in corso' : 'Procedura salvata');
   }catch(e){ lastSaveOk = false; showToast('Errore salvataggio procedura','error'); }
 }
 async function saveMailTemplate(){
@@ -1075,7 +1136,7 @@ async function removeAttachment(i, ai){
    ============================================================ */
 function renderNav(){
   document.getElementById('nav').innerHTML = TABS.map((t,i)=>{
-    const cnt = t.count ? `<span class="cnt" id="cnt-magazzino">0</span>` : '';
+    const cnt = t.count ? `<span class="cnt" id="cnt-${t.id}">0</span>` : '';
     return `<button class="ntab${i===0?' active':''}" data-tab="${t.id}" onclick="switchView('${t.id}',this)">${t.label}${cnt}</button>`;
   }).join('');
 }
@@ -1085,16 +1146,21 @@ function switchView(id, btn){
   document.querySelectorAll('.ntab').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   if(id==='magazzino') renderMagazzino();
+  if(id==='vendute') renderVendute();
+  if(id==='nonconfermate') renderNonConfermate();
 }
 function renderAll(){
   updateStats(); renderYearFilters(); renderFilters(); renderTable(); renderKanban();
-  renderAccount(); renderMagazzino(); renderProc(); previewMailTpl(); renderNotes();
+  renderAccount(); renderMagazzino(); renderNonConfermate(); renderVendute(); renderProc(); previewMailTpl(); renderNotes();
   applyAdminVisibility();
   if(selIdx !== null && projects[selIdx]) openDetail(selIdx);
 }
 
 function activeProjects(){
-  return projects.filter(p=>!p.magazzino && (curYear==='tutti' || p.anno===curYear));
+  // Le insegne "Non confermato" restano fuori dalla lista/kanban/account principali finché non vengono
+  // esplicitamente "rimesse in lista" dalla tab dedicata (stesso meccanismo del Magazzino), per non
+  // affollare la vista principale con richieste non ancora confermate.
+  return projects.filter(p=>!p.magazzino && !p.venduta && !(p.stato==='nonconfermato' && !p.ncInLista) && (curYear==='tutti' || p.anno===curYear));
 }
 function deadlineTag(p){
   if(p.stato==='consegnato') return `<span class="deadline ok">consegnato</span>`;
@@ -1113,7 +1179,11 @@ function updateStats(){
     `<div class="hstat"><div class="hstat-val">${prod}</div><div class="hstat-lbl">Produzione</div></div>`+
     `<div class="hstat"><div class="hstat-val" style="color:${late?'var(--red)':'var(--accent)'}">${late}</div><div class="hstat-lbl">In ritardo</div></div>`;
   const cntEl = document.getElementById('cnt-magazzino');
-  if(cntEl) cntEl.textContent = projects.filter(p=>p.magazzino).length;
+  if(cntEl) cntEl.textContent = projects.filter(p=>p.magazzino && !p.venduta).length;
+  const cntVEl = document.getElementById('cnt-vendute');
+  if(cntVEl) cntVEl.textContent = projects.filter(p=>p.venduta).length;
+  const cntNcEl = document.getElementById('cnt-nonconfermate');
+  if(cntNcEl) cntNcEl.textContent = projects.filter(p=>p.stato==='nonconfermato').length;
 }
 function renderYearFilters(){
   const opts = [['tutti','Tutti gli anni'], ...ANNI.map(a=>[a,String(a)])];
@@ -1143,6 +1213,7 @@ function sortValue(p, field){
     case 'stato': return (STATI[p.stato]?.label || p.stato || '').toLowerCase();
     case 'consegna': return p.consegnaDate || '';
     case 'fornitore': return (p.fornitore||'').toLowerCase();
+    case 'quantita': return Number(p.quantita)||1;
     case 'prezzo': return Number(p.prezzo)||0;
     case 'avanzamento': return Number(p.avanzamento)||0;
     default: return 0;
@@ -1165,7 +1236,8 @@ function renderTable(){
       <td style="color:var(--muted2)">${p.account||'—'}</td>
       <td><span class="badge ${s.cls}">${s.label}</span></td>
       <td>${deadlineTag(p)}</td>
-      <td style="color:var(--muted2)">${p.fornitore||'—'}</td>
+      <td style="color:var(--muted2);text-transform:uppercase">${p.fornitore||'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px;text-align:center">${p.quantita||1}</td>
       <td style="font-family:var(--mono);font-size:11px">${p.prezzo?Number(p.prezzo).toLocaleString('it-IT')+'€':'—'}</td>
       <td><div class="pw"><div class="pbar"><div class="pfill" style="width:${p.avanzamento}%"></div></div><div class="ppct">${p.avanzamento}%</div></div></td>
     </tr>`;
@@ -1196,29 +1268,34 @@ function openDetailByTab(i){ document.querySelector('[data-tab="lista"]').click(
 function renderMagazzino(){
   const magEl = document.getElementById('mag-search'); if(!magEl) return;
   const q = (magEl.value||'').toLowerCase();
-  const list = projects.filter(p=>p.magazzino).filter(p=>!q || p.cliente.toLowerCase().includes(q) || p.fornitore.toLowerCase().includes(q));
+  const list = projects.filter(p=>p.magazzino && !p.venduta).filter(p=>!q || p.cliente.toLowerCase().includes(q) || p.fornitore.toLowerCase().includes(q));
   document.getElementById('mag-table-body').innerHTML = list.map(p=>{
     const i = projects.indexOf(p);
     return `<tr><td><div class="cname">${p.cliente}</div><div class="ftag">${p.fiera||'—'}</div></td>
       <td style="font-family:var(--mono);font-size:11px">${p.anno}</td>
-      <td style="color:var(--muted2)">${p.fornitore||'—'}</td>
+      <td style="color:var(--muted2);text-transform:uppercase">${p.fornitore||'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px">${p.prezzo?Number(p.prezzo).toLocaleString('it-IT')+'€':'—'}</td>
       <td style="color:var(--muted2)">${p.dimensioni||'—'}</td>
       <td><button class="d-btn admin-only" onclick="rimettiInLista(${i})">Rimetti in lista</button></td>
     </tr>`;
-  }).join('') || `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:30px;font-family:var(--mono);font-size:11px">Nessuna insegna in magazzino</td></tr>`;
+  }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px;font-family:var(--mono);font-size:11px">Nessuna insegna in magazzino</td></tr>`;
   applyAdminVisibility();
 }
 function closeDetail(){
   selIdx = null;
   const sp = document.querySelector('.split'); if(sp) sp.classList.remove('detail-focus');
-  document.getElementById('detail-pane').innerHTML = '<div class="detail-empty">Seleziona un progetto dalla lista<br>per vederne i dettagli</div>';
+  const dp = document.getElementById('detail-pane');
+  dp.innerHTML = '<div class="detail-empty">Seleziona un progetto dalla lista<br>per vederne i dettagli</div>';
+  dp.classList.add('empty');
   renderTable();
 }
 async function moveToMagazzino(i){
   projects[i].magazzino = true; selIdx = null;
   await persistProjects();
   const sp = document.querySelector('.split'); if(sp) sp.classList.remove('detail-focus');
-  document.getElementById('detail-pane').innerHTML = '<div class="detail-empty">Seleziona un progetto dalla lista<br>per vederne i dettagli</div>';
+  const dp = document.getElementById('detail-pane');
+  dp.innerHTML = '<div class="detail-empty">Seleziona un progetto dalla lista<br>per vederne i dettagli</div>';
+  dp.classList.add('empty');
   renderAll();
   showToast('Spostato in magazzino');
 }
@@ -1227,6 +1304,62 @@ async function rimettiInLista(i){
   await persistProjects();
   renderAll();
   showToast('Rimesso in lista attiva');
+}
+function renderNonConfermate(){
+  const ncEl = document.getElementById('nc-search'); if(!ncEl) return;
+  const q = (ncEl.value||'').toLowerCase();
+  const list = projects.filter(p=>p.stato==='nonconfermato').filter(p=>!q || p.cliente.toLowerCase().includes(q) || p.fornitore.toLowerCase().includes(q));
+  document.getElementById('nc-table-body').innerHTML = list.map(p=>{
+    const i = projects.indexOf(p);
+    return `<tr><td><div class="cname">${p.cliente}</div><div class="ftag">${p.fiera||'—'}</div></td>
+      <td style="color:var(--muted2)">${p.account||'—'}</td>
+      <td style="color:var(--muted2);text-transform:uppercase">${p.fornitore||'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px">${p.prezzo?Number(p.prezzo).toLocaleString('it-IT')+'€':'—'}</td>
+      <td>${p.ncInLista ? '<span class="badge b-green">In lista</span>' : '<span class="badge b-gray">Solo qui</span>'}</td>
+      <td><button class="d-btn admin-only" onclick="rimettiInListaNC(${i})">Rimetti in lista</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px;font-family:var(--mono);font-size:11px">Nessuna insegna non confermata</td></tr>`;
+  applyAdminVisibility();
+}
+function renderVendute(){
+  const vEl = document.getElementById('v-search'); if(!vEl) return;
+  const q = (vEl.value||'').toLowerCase();
+  const list = projects.filter(p=>p.venduta).filter(p=>!q || p.cliente.toLowerCase().includes(q) || p.fornitore.toLowerCase().includes(q));
+  document.getElementById('v-table-body').innerHTML = list.map(p=>{
+    const i = projects.indexOf(p);
+    return `<tr><td><div class="cname">${p.cliente}</div><div class="ftag">${p.fiera||'—'}</div></td>
+      <td style="color:var(--muted2)">${p.account||'—'}</td>
+      <td style="color:var(--muted2);text-transform:uppercase">${p.fornitore||'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px">${p.prezzo?Number(p.prezzo).toLocaleString('it-IT')+'€':'—'}</td>
+      <td style="font-family:var(--mono);font-size:11px">${p.consegna || formatDateIT(p.consegnaDate) || '—'}</td>
+      <td><button class="d-btn admin-only" onclick="rimettiInListaVenduta(${i})">Rimetti in lista</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:30px;font-family:var(--mono);font-size:11px">Nessuna insegna venduta</td></tr>`;
+  applyAdminVisibility();
+}
+async function moveToVendute(i){
+  projects[i].venduta = true; projects[i].magazzino = false; selIdx = null;
+  await persistProjects();
+  const sp = document.querySelector('.split'); if(sp) sp.classList.remove('detail-focus');
+  const dp = document.getElementById('detail-pane');
+  dp.innerHTML = '<div class="detail-empty">Seleziona un progetto dalla lista<br>per vederne i dettagli</div>';
+  dp.classList.add('empty');
+  renderAll();
+  showToast('Segnata come venduta');
+}
+async function rimettiInListaVenduta(i){
+  projects[i].venduta = false;
+  await persistProjects();
+  renderAll();
+  showToast('Rimessa in lista attiva');
+}
+async function rimettiInListaNC(i){
+  // Resta "Non confermato" come stato (a richiesta): questo bottone rende solo di nuovo visibile
+  // il progetto in Lista/Kanban/Account per poterlo rielaborare, senza cambiarne lo stato.
+  projects[i].ncInLista = true;
+  await persistProjects();
+  renderAll();
+  showToast('Rimesso in lista attiva (resta Non confermato)');
 }
 async function moveYear(i, anno){
   projects[i].anno = Number(anno);
@@ -1245,6 +1378,7 @@ function openDetail(i){
   const s = STATI[p.stato] || STATI.preventivo;
   const dataLabel = p.consegna || formatDateIT(p.consegnaDate) || '';
   const doneCount = p.checklist.filter(c=>c.done).length;
+  document.getElementById('detail-pane').classList.remove('empty');
   document.getElementById('detail-pane').innerHTML = `
     <div class="detail-back" onclick="closeDetail()">&larr; Torna alla lista</div>
     <div class="dm-title">${p.cliente}</div>
@@ -1254,8 +1388,16 @@ function openDetail(i){
       <select onchange="moveYear(${i},this.value)">${ANNI.map(a=>`<option value="${a}" ${a===p.anno?'selected':''}>${a}</option>`).join('')}</select>
     </div>
     <div class="progress-mini"><div class="pm-num">${p.avanzamento}%</div><div style="flex:1"><div class="pbar"><div class="pfill" style="width:${p.avanzamento}%"></div></div><div style="font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:3px">${doneCount} di ${p.checklist.length} step completati</div></div></div>
-    <div class="sec"><div class="sec-title">Misure</div>
-      <div class="spec"><div class="spec-v">${p.dimensioni||'—'}</div></div>
+    <div class="sec"><div class="sec-title">Specifiche tecniche</div>
+      <div class="specs-grid">${[
+        ['Quantità', p.quantita||1], ['Dimensioni', p.dimensioni], ['Tipo', p.specs.Tipo], ['Costruzione', p.specs.Costruzione],
+        ['Illuminazione', p.specs.Illuminazione], ['Fissaggio', p.specs.Fissaggio], ['Colori', p.specs.Colori],
+        ['Peso', p.specs.Peso], ['Consumo', p.specs.Consumo], ['Fornitore', p.fornitore],
+        ['Prezzo', p.prezzo?Number(p.prezzo).toLocaleString('it-IT')+'€':'']
+      ].filter(([,v])=>v).map(([k,v])=>`<div class="spec"><div class="spec-l">${k}</div><div class="spec-v">${v}</div></div>`).join('')}
+      ${p.cartella?`<div class="spec"><div class="spec-l">Cartella Drive</div><div class="spec-v"><a href="${p.cartella}" target="_blank" style="color:var(--blue);text-decoration:none">Apri su Drive</a></div></div>`:''}
+      ${p.cartellaNas?`<div class="spec"><div class="spec-l">Cartella NAS</div><div class="spec-v" style="word-break:break-all;font-size:10px">${p.cartellaNas}</div></div>`:''}
+      ${!(p.dimensioni||Object.values(p.specs).some(v=>v)||p.fornitore||p.prezzo||p.cartella||p.cartellaNas)?'<div class="spec-v" style="color:var(--muted)">—</div>':''}</div>
     </div>
     <div class="sec"><div class="sec-title">Foto, render e allegati (JPG, PNG, PDF, disegni, ecc.)</div>
       <div class="attach-grid" ondragover="handleAttachDragOver(event)" ondragleave="handleAttachDragLeave(event)" ondrop="handleAttachDrop(event,${p.id})">
@@ -1264,19 +1406,11 @@ function openDetail(i){
       </div>
       <div class="admin-only" style="margin-top:8px"><button class="d-btn" onclick="triggerAttachmentUpload(${p.id})">+ Aggiungi file</button></div>
     </div>
-    <div class="sec"><div class="sec-title">Specifiche tecniche</div>
-      <div class="specs-grid">${Object.entries(p.specs).filter(([,v])=>v).map(([k,v])=>`<div class="spec"><div class="spec-l">${k}</div><div class="spec-v">${v}</div></div>`).join('') || '<div class="spec-v" style="color:var(--muted)">—</div>'}</div>
-    </div>
-    <div class="sec"><div class="sec-title">Fornitore</div>
-      <div class="spec">${p.fornitore||'—'}${p.prezzo?` — <strong>${Number(p.prezzo).toLocaleString('it-IT')}€</strong>`:''}</div>
-    </div>
-    <div class="sec"><div class="sec-title">Cartelle</div>
-      ${p.cartella?`<a class="link-row" href="${p.cartella}" target="_blank">Drive: cartella progetto</a>`:''}
-      ${p.cartellaNas?`<a class="link-row" href="${p.cartellaNas}">NAS (solo rete interna): ${p.cartellaNas}</a>`:''}
-      ${(!p.cartella && !p.cartellaNas)?'<div style="color:var(--muted);font-size:11.5px">Nessun link impostato</div>':''}
-    </div>
     <div class="sec"><div class="sec-title">Checklist</div>
-      <ul class="checklist">${p.checklist.map((c,ci)=>`<li class="ci ${c.done?'done':''}"><input type="checkbox" ${c.done?'checked':''} ${isAdmin?'':'disabled'} onclick="toggleCheck(${i},${ci})"><span>${c.text}</span></li>`).join('')}</ul>
+      <div class="checklist-row">
+        <ul class="checklist">${p.checklist.map((c,ci)=>`<li class="ci ${c.done?'done':''}"><input type="checkbox" ${c.done?'checked':''} ${isAdmin?'':'disabled'} onclick="toggleCheck(${i},${ci})"><span>${c.text}</span></li>`).join('')}</ul>
+        <div class="checklist-vbar" title="${doneCount} di ${p.checklist.length} step completati"><div class="checklist-vfill" style="height:${p.avanzamento}%"></div></div>
+      </div>
     </div>
     <div class="sec"><div class="sec-title">Timeline</div>
       <div class="timeline">${p.timeline.map((t,ti)=>`<div class="tli"><div class="tl-dot"></div><div style="flex:1"><div class="tl-d">${t.date}${isAdmin?` <span class="tl-edit" onclick="editTimeline(${i},${ti})">✎</span> <span class="tl-edit" onclick="delTimeline(${i},${ti})">✕</span>`:''}</div><div id="tl-text-${i}-${ti}">${t.text}</div></div></div>`).join('')}</div>
@@ -1288,6 +1422,7 @@ function openDetail(i){
       <button class="d-btn primary" onclick="openEditModal(${i})">Modifica</button>
       <button class="d-btn mail" onclick="openMail(${i})">Mail preventivo</button>
       <button class="d-btn stock" onclick="moveToMagazzino(${i})">Sposta a magazzino</button>
+      <button class="d-btn stock" onclick="moveToVendute(${i})">Segna come venduta</button>
       <button class="d-btn danger" onclick="deleteProject(${i})">Elimina</button>
     </div>
   `;
@@ -1359,7 +1494,7 @@ function openNewModal(){
     const el = document.getElementById('f-'+f); if(el) el.value='';
   });
   document.getElementById('f-stato').value = 'preventivo';
-  document.getElementById('f-anno').value = String(new Date().getFullYear());
+  document.getElementById('f-quantita').value = 1;  document.getElementById('f-anno').value = String(new Date().getFullYear());
   document.getElementById('f-consegnadate').value = '';
   document.getElementById('form-warn').textContent = '';
   openModal('project-modal');
@@ -1371,9 +1506,9 @@ function openEditModal(i){
   document.getElementById('f-fiera').value = p.fiera;
   document.getElementById('f-account').value = p.account;
   document.getElementById('f-anno').value = p.anno;
-  document.getElementById('f-stato').value = p.stato;
-  document.getElementById('f-consegnadate').value = p.consegnaDate;
+  document.getElementById('f-stato').value = p.stato;  document.getElementById('f-consegnadate').value = p.consegnaDate;
   document.getElementById('f-dim').value = p.dimensioni;
+  document.getElementById('f-quantita').value = p.quantita || 1;
   document.getElementById('f-tipo').value = p.specs.Tipo;
   document.getElementById('f-costruzione').value = p.specs.Costruzione;
   document.getElementById('f-illuminazione').value = p.specs.Illuminazione;
@@ -1405,6 +1540,7 @@ async function saveProjectForm(){
     cliente, fiera: upVal('f-fiera'), account: upVal('f-account'),
     anno: Number(document.getElementById('f-anno').value), stato: document.getElementById('f-stato').value,
     consegna: formatDateIT(consegnaDate), consegnaDate, dimensioni: upVal('f-dim'), specs,
+    quantita: Math.max(1, parseInt(document.getElementById('f-quantita').value,10) || 1),
     fornitore: upVal('f-fornitore'), prezzo: document.getElementById('f-prezzo').value || null,
     cartella: document.getElementById('f-cartella').value.trim(), cartellaNas: document.getElementById('f-cartellanas').value.trim(),
     note: upVal('f-note'), noteInt: upVal('f-noteint')
@@ -1415,7 +1551,7 @@ async function saveProjectForm(){
     showToast('Progetto aggiornato');
   } else {
     projects.push(Object.assign({
-      id: nextId(), avanzamento:0, magazzino:false, fotoUrl:'', renderUrl:'',
+      id: nextId(), avanzamento:0, magazzino:false, ncInLista:false, venduta:false, fotoUrl:'', renderUrl:'',
       checklist: checklistTpl.map(t=>({done:false,text:t})),
       timeline: [{date: todayDMY(), text:'Progetto creato', s:'done'}],
       allegati: []
@@ -1433,15 +1569,54 @@ async function saveProjectForm(){
    ============================================================ */
 function renderProc(){
   document.getElementById('proc-list').innerHTML = checklistTpl.map((t,i)=>`
-    <div class="proc-item">
+    <div class="proc-item" draggable="${isAdmin}" ondragstart="procDragStart(event)" ondragover="procDragOver(event)" ondragend="procDragEnd(event)">
+      <span class="proc-drag admin-only" title="Trascina per riordinare">⠿</span>
       <div class="proc-num">${i+1}.</div>
-      <input class="proc-text" value="${t.replace(/"/g,'&quot;')}">
+      <input class="proc-text" value="${t.replace(/"/g,'&quot;')}" oninput="updateProcPreview()">
       <button class="icon-btn danger admin-only" onclick="delProcStep(${i})">✕</button>
     </div>`).join('');
   applyAdminVisibility();
+  updateProcPreview();
 }
 function addProcStep(){ checklistTpl.push('Nuovo step'); renderProc(); }
 function delProcStep(i){ checklistTpl.splice(i,1); renderProc(); }
+/* Anteprima live: rilegge gli input nell'ordine corrente del DOM (stesso ordine che leggerebbe
+   saveProcedura) e la mostra con lo stesso stile della Checklist reale dentro un progetto. */
+function updateProcPreview(){
+  const box = document.getElementById('proc-preview'); if(!box) return;
+  const items = Array.from(document.querySelectorAll('#proc-list .proc-text')).map(i=>i.value.trim()).filter(Boolean);
+  box.innerHTML = items.length
+    ? `<ul class="checklist">${items.map(t=>`<li class="ci"><input type="checkbox" disabled><span>${t}</span></li>`).join('')}</ul>`
+    : '<div style="color:var(--muted)">Nessuno step</div>';
+}
+
+/* Riordino step procedura via drag & drop: sposta direttamente i nodi nel DOM (non l'array
+   checklistTpl) così eventuali modifiche al testo non ancora salvate nei campi non vengono perse
+   durante il trascinamento — checklistTpl viene ricostruito dal DOM solo al momento del salvataggio
+   (vedi saveProcedura, che legge già l'ordine corrente degli input). */
+let procDragEl = null;
+function procDragStart(e){
+  if(!isAdmin){ e.preventDefault(); return; }
+  procDragEl = e.currentTarget;
+  e.currentTarget.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+}
+function procDragOver(e){
+  if(!procDragEl) return;
+  e.preventDefault();
+  const target = e.currentTarget;
+  if(target === procDragEl) return;
+  const list = document.getElementById('proc-list');
+  const items = Array.from(list.children);
+  const draggedIdx = items.indexOf(procDragEl), targetIdx = items.indexOf(target);
+  if(draggedIdx < targetIdx) target.after(procDragEl); else target.before(procDragEl);
+  Array.from(list.querySelectorAll('.proc-num')).forEach((el,i)=>{ el.textContent = (i+1)+'.'; });
+}
+function procDragEnd(e){
+  e.currentTarget.classList.remove('dragging');
+  procDragEl = null;
+  updateProcPreview();
+}
 
 /* ============================================================
    TEMPLATE MAIL
@@ -1451,6 +1626,7 @@ function fillTemplate(tpl, p){
   return tpl
     .replace(/{{cliente}}/g, p.cliente||'')
     .replace(/{{fiera}}/g, fiera)
+    .replace(/{{quantita}}/g, p.quantita||1)
     .replace(/{{dimensioni}}/g, p.dimensioni||'—')
     .replace(/{{tipo}}/g, (p.specs.Tipo||'DETTAGLI').toUpperCase())
     .replace(/{{costruzione}}/g, p.specs.Costruzione||'—')
